@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>宫颈 TCT / HPV 检查结果自助解读（科普版）</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans SC", sans-serif;
+      padding: 16px;
+      background: #f5f5f5;
+    }
+    .card {
+      max-width: 640px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      padding: 20px 16px;
+    }
+    h1 {
+      font-size: 20px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      margin-top: 12px;
+      margin-bottom: 4px;
+      font-size: 14px;
+    }
+    select, input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+    button {
+      margin-top: 16px;
+      width: 100%;
+      padding: 10px;
+      font-size: 16px;
+      border: none;
+      border-radius: 999px;
+      background: #ff4d4f;
+      color: #fff;
+    }
+    button:active {
+      opacity: 0.85;
+    }
+    .result-card {
+      max-width: 640px;
+      margin: 16px auto 0;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      padding: 20px 16px;
+      display: none;
+    }
+    .result-title {
+      font-size: 18px;
+      font-weight: 600;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .result-tag {
+      text-align: center;
+      color: #ff4d4f;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .result-text {
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .small {
+      font-size: 12px;
+      color: #888;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h1>宫颈 TCT / HPV 结果自助解读</h1>
+
+  <label for="age">年龄（可选）：</label>
+  <input id="age" type="number" min="16" max="80" placeholder="例如：32">
+
+  <label for="tct">TCT 细胞学结果（若未做请选择“未做”）：</label>
+  <select id="tct">
+    <option value="">请选择</option>
+    <option value="none">未做</option>
+    <option value="nil">正常 / NILM</option>
+    <option value="ascus">ASC-US（非典型鳞状细胞，意义不明确）</option>
+    <option value="lsil">LSIL（低度鳞状上皮内病变）</option>
+    <option value="asch">ASC-H（不能除外 HSIL）</option>
+    <option value="hsil">HSIL 或以上</option>
+    <option value="agc">AGC（非典型腺细胞）</option>
+  </select>
+
+  <label for="hpv">高危型 HPV 结果（若未做请选择“未做”）：</label>
+  <select id="hpv">
+    <option value="">请选择</option>
+    <option value="none">未做</option>
+    <option value="negative">HPV 阴性</option>
+    <option value="hr_1618">HPV16/18 阳性</option>
+    <option value="hr_other12">其他 12 型高危阳性（非 16/18）</option>
+    <option value="hr_unspecified">高危未分型阳性</option>
+  </select>
+
+  <button onclick="calculate()">查看解读</button>
+
+  <p class="small">
+    ※ 本工具基于常用宫颈癌筛查流程，仅用于健康教育和随访提醒，<strong>不构成诊断或治疗方案</strong>。<br>
+    ※ 如与您所在医院或医生意见不一致，请以专科医生当面评估结果为准。
+  </p>
+</div>
+
+<div class="result-card" id="resultCard">
+  <div class="result-title">评估结果</div>
+  <div class="result-tag" id="resultTag"></div>
+  <div class="result-text" id="resultText"></div>
+</div>
+
+<script>
+  function calculate() {
+    const age = document.getElementById('age').value;
+    const tct = document.getElementById('tct').value;
+    const hpv = document.getElementById('hpv').value;
+    const resultCard = document.getElementById('resultCard');
+    const resultTag = document.getElementById('resultTag');
+    const resultText = document.getElementById('resultText');
+
+    if (!tct || !hpv) {
+      alert('请把 TCT 和 HPV 是否“未做”都选择完整。');
+      return;
+    }
+
+    if (tct === 'none' && hpv === 'none') {
+      alert('至少需要做 TCT 或 HPV 其中一项，才能给出解读。');
+      return;
+    }
+
+    let tag = '';
+    let text = '';
+
+    // 一些工具函数
+    const hasTct = tct !== 'none';
+    const hasHpv = hpv !== 'none';
+    const tctAtLeastAscus = ['ascus', 'lsil', 'asch', 'hsil'].includes(tct);
+
+    // ==========================
+    // 下面是根据你给的三张逻辑图整理出的规则
+    // ==========================
+
+    // 特殊：AGC 无论 HPV 是否做，都按 AGC 处理
+    if (tct === 'agc' && hasTct) {
+      tag = '推荐：阴道镜 + ECC ± 子宫内膜取样';
+      text =
+        '细胞学提示 AGC（非典型腺细胞）。\n\n' +
+        '一般建议：\n' +
+        '• 行阴道镜检查；\n' +
+        '• 同时行宫颈管搔刮（ECC）；\n' +
+        '• 如有年龄较大 / 异常出血等子宫内膜病变风险，可同时行子宫内膜取样检查。\n\n' +
+        '请尽快携带检查结果就诊妇科肿瘤或宫颈专科医生，结合病史进一步评估。';
+    }
+
+    // ========== 仅做 HPV 的情况（对应“HPV筛查”逻辑图） ==========
+    else if (!hasTct && hasHpv) {
+      if (hpv === 'negative') {
+        tag = '推荐：常规筛查';
+        text =
+          '本次高危型 HPV 阴性，属于较低风险人群。\n\n' +
+          '一般建议：\n' +
+          '• 按当地宫颈癌筛查指南进行常规随访即可；\n' +
+          '• 如有不规则阴道出血、接触性出血等症状，仍需及时就诊。';
+      } else if (hpv === 'hr_1618') {
+        tag = '推荐：尽快行阴道镜检查';
+        text =
+          '检测到 HPV16/18 阳性，这两型与宫颈癌相关性最高。\n\n' +
+          '一般建议：\n' +
+          '• 尽快预约阴道镜检查；\n' +
+          '• 检查时医生可能会根据情况取活检，以明确是否存在高级别病变。';
+      } else if (hpv === 'hr_other12') {
+        tag = '推荐：先做 TCT 细胞学检查';
+        text =
+          '检测到除 16/18 之外的其他高危型 HPV 阳性。\n\n' +
+          '一般建议：\n' +
+          '• 建议先补做宫颈细胞学（TCT）检查；\n' +
+          '• 若 TCT 正常，多数指南建议 1 年后重复 HPV + TCT 随访；\n' +
+          '• 若 TCT ≥ ASC-US，则建议进一步行阴道镜检查。';
+      } else if (hpv === 'hr_unspecified') {
+        tag = '推荐：补做 TCT，并根据结果分流';
+        text =
+          '报告提示“高危 HPV 阳性（未分型）”。\n\n' +
+          '一般建议：\n' +
+          '• 建议补做 TCT 细胞学检查；\n' +
+          '• 若 TCT 阴性，可在 1 年后重复 HPV + TCT 随访；\n' +
+          '• 若 TCT ≥ ASC-US，则建议行阴道镜检查。';
+      }
+    }
+
+    // ========== 仅做 TCT 的情况（对应“TCT筛查”逻辑图） ==========
+    else if (hasTct && !hasHpv) {
+      if (tct === 'nil') {
+        tag = '推荐：常规筛查';
+        text =
+          '本次宫颈细胞学结果为“未见上皮内病变或恶性细胞（NILM）”。\n\n' +
+          '一般建议：\n' +
+          '• 目前风险较低，可按常规筛查间隔随访；\n' +
+          '• 筛查间隔请遵循当地/所在医院指南。';
+      } else if (tct === 'ascus') {
+        tag = '推荐：进行 HPV 检测，按结果分流';
+        text =
+          '细胞学结果为 ASC-US（非典型鳞状上皮细胞，意义不明确）。\n\n' +
+          '常用处理流程：\n' +
+          '• 下一步建议做高危型 HPV 检测；\n' +
+          '• 若 HPV 阴性：多建议 1 年后复查细胞学；\n' +
+          '• 若 HPV 阳性：建议行阴道镜检查。\n\n' +
+          '请携带当前报告就诊专科医生，结合年龄及既往史综合评估。';
+      } else if (tct === 'lsil') {
+        tag = '推荐：阴道镜检查（部分指南可结合 HPV）';
+        text =
+          '细胞学结果为 LSIL（低度鳞状上皮内病变）。\n\n' +
+          '一般建议：\n' +
+          '• 多数情况下可直接安排阴道镜检查；\n' +
+          '• 部分指南允许结合 HPV 结果分流，但仍需医生个体化评估。';
+      } else if (tct === 'asch' || tct === 'hsil') {
+        tag = '推荐：尽快行阴道镜检查';
+        text =
+          (tct === 'asch'
+            ? '细胞学结果为 ASC-H（不能除外高级别鳞状上皮内病变）。\n\n'
+            : '细胞学结果为 HSIL 或以上，提示可能存在高级别病变。\n\n') +
+          '一般建议：\n' +
+          '• 尽快在有经验的专科医生处行阴道镜检查；\n' +
+          '• 检查中通常需要取活检甚至宫颈管搔刮，以明确病理。';
+      } else if (tct === 'agc') {
+        // 虽然前面已经处理过，这里作为兜底
+        tag = '推荐：阴道镜 + ECC ± 子宫内膜取样';
+        text =
+          '细胞学提示 AGC（非典型腺细胞）。\n\n' +
+          '一般建议：\n' +
+          '• 阴道镜检查 + 宫颈管搔刮（ECC）；\n' +
+          '• 如有子宫内膜病变风险，可行子宫内膜取样检查。';
+      }
+    }
+
+    // ========== TCT + HPV 联合筛查（对应“联合筛查”逻辑图） ==========
+    else if (hasTct && hasHpv) {
+      // 双阴性
+      if (tct === 'nil' && hpv === 'negative') {
+        tag = '推荐：常规筛查';
+        text =
+          'TCT 细胞学正常，且高危型 HPV 阴性，属于低风险组合。\n\n' +
+          '一般建议：\n' +
+          '• 按当地宫颈癌筛查指南，延长筛查间隔或常规复查；\n' +
+          '• 如有异常症状，仍需及时就诊。';
+      }
+      // ASC-US + HPV 阴性 → 1年复查
+      else if (tct === 'ascus' && hpv === 'negative') {
+        tag = '推荐：1 年后复查';
+        text =
+          '细胞学为 ASC-US，但高危 HPV 阴性，整体风险不高。\n\n' +
+          '一般建议：\n' +
+          '• 1 年后复查 TCT ± HPV；\n' +
+          '• 如复查仍异常，再由专科医生决定是否行阴道镜检查。';
+      }
+      // TCT ≥ASC-US 且 HPV 阴性（LSIL/ASC-H/HSIL）
+      else if (['lsil', 'asch', 'hsil'].includes(tct) && hpv === 'negative') {
+        tag = '推荐：阴道镜检查';
+        text =
+          '细胞学已提示 LSIL / ASC-H / HSIL 等异常，即使 HPV 阴性，仍不能排除病变。\n\n' +
+          '一般建议：\n' +
+          '• 安排阴道镜检查；\n' +
+          '• 必要时结合宫颈活检/宫颈管搔刮。';
+      }
+      // HPV 未分型阳性 + 细胞学阴性
+      else if (tct === 'nil' && hpv === 'hr_unspecified') {
+        tag = '推荐：1 年后复查 HPV + 细胞学';
+        text =
+          '高危 HPV 未分型阳性，但当前细胞学未见异常。\n\n' +
+          '一般建议：\n' +
+          '• 1 年后复查 HPV + TCT；\n' +
+          '• 如复查时细胞学 ≥ ASC-US 或 HPV 持续阳性，建议作进一步检查（如阴道镜）。';
+      }
+      // HPV 未分型阳性 + TCT ≥ASC-US
+      else if (tctAtLeastAscus && hpv === 'hr_unspecified') {
+        tag = '推荐：阴道镜检查';
+        text =
+          '高危 HPV 未分型阳性，且细胞学已有 ASC-US 及以上异常。\n\n' +
+          '一般建议：\n' +
+          '• 建议尽快行阴道镜检查，必要时取活检。';
+      }
+      // HPV16/18 阳性（无论 TCT 正常还是异常）
+      else if (hpv === 'hr_1618') {
+        tag = '推荐：阴道镜检查';
+        text =
+          '检测到 HPV16/18 阳性。\n\n' +
+          '• 若 TCT 正常：因 16/18 风险较高，仍建议行阴道镜检查；\n' +
+          '• 若 TCT 也提示 ASC-US 或以上：属于更高风险组合，更应尽快完成阴道镜及必要的病理检查。';
+      }
+      // 其他12型阳性 + TCT 正常
+      else if (tct === 'nil' && hpv === 'hr_other12') {
+        tag = '推荐：1 年后复查';
+        text =
+          '除 16/18 以外的其他 12 型高危 HPV 阳性，但当前细胞学正常。\n\n' +
+          '一般建议：\n' +
+          '• 1 年后复查 HPV + TCT；\n' +
+          '• 若病毒持续阳性或细胞学出现异常，再由医生决定是否行阴道镜检查。';
+      }
+      // 其他12型阳性 + TCT ≥ASC-US
+      else if (tctAtLeastAscus && hpv === 'hr_other12') {
+        tag = '推荐：阴道镜检查';
+        text =
+          '细胞学已提示 ASC-US 及以上异常，同时其他高危型 HPV 阳性。\n\n' +
+          '一般建议：\n' +
+          '• 建议尽快行阴道镜检查；\n' +
+          '• 检查中根据需要取活检，以明确病变程度。';
+      }
+      // 兜底：未被上面覆盖的组合
+      else {
+        tag = '推荐：携带报告就诊专科医生进一步评估';
+        text =
+          '您当前的 TCT 与 HPV 组合未在本工具的固定规则中完全覆盖，或存在多种处理方案选择。\n\n' +
+          '建议：\n' +
+          '• 携带所有检查报告，就诊妇科或宫颈门诊；\n' +
+          '• 由专科医生结合年龄、生育要求、既往史等，制定个体化随访或治疗方案。';
+      }
+    }
+
+    // 如果以上分支都没命中（极小概率）
+    if (!tag) {
+      tag = '推荐：请咨询专科医生';
+      text =
+        '当前组合暂未匹配到具体规则。\n\n' +
+        '请携带全部化验与影像结果，到妇科/宫颈专科门诊由医生当面评估。';
+    }
+
+    // 展示结果
+    resultTag.textContent = tag;
+    // 如果你想在文末显示年龄提示，可以在这里追加
+    if (age) {
+      text += '\n\n补充说明：\n• 本工具未针对不同年龄分层给出不同策略，实际处理仍需结合您的年龄（当前填写：' + age + ' 岁）由医生综合评估。';
+    }
+    resultText.textContent = text;
+    resultCard.style.display = 'block';
+    resultCard.scrollIntoView({ behavior: 'smooth' });
+  }
+</script>
+
+</body>
+</html>
